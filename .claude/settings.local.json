@@ -17,7 +17,21 @@
       "Bash(taskkill //F //FI \"WINDOWTITLE eq *streamlit*\")",
       "Bash(pkill -f \"streamlit run\")",
       "Bash(netstat -ano)",
-      "Bash(taskkill:*)"
+      "Bash(taskkill:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(grep -c '\\\\\\\\section' IEEE_Report.tex)",
+      "Bash(grep -c '\\\\\\\\subsection' IEEE_Report.tex)",
+      "Bash(where pdflatex:*)",
+      "Bash(where xelatex:*)",
+      "Bash(where lualatex:*)",
+      "Bash(where python:*)",
+      "Bash(where py:*)",
+      "Bash(pip show:*)",
+      "Bash(where pandoc:*)",
+      "Bash(pip list:*)",
+      "Bash(pip install:*)"
     ]
   }
 }

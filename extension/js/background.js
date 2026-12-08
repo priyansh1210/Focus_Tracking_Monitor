@@ -426,6 +426,41 @@ async function sendSessionToBackend() {
   }
 }
 
+// ---- Real-time Focus Score ----
+
+// Mirrors backend weights from config/config.yaml
+const FOCUS_WEIGHTS = {
+  tab_switch: -3.0,
+  idle_time: -0.15,
+  clicks: 0.3,
+  mouse_movement: 0.005,
+  replay_count: -1.5,
+  skip_count: -2.5,
+  playback_speed_deviation: -10.0,
+};
+
+function computeLocalFocusScore(metrics) {
+  let score = 70.0;
+  score += FOCUS_WEIGHTS.tab_switch * metrics.tabSwitches;
+  score += FOCUS_WEIGHTS.idle_time * metrics.idleTime;
+  score += FOCUS_WEIGHTS.clicks * metrics.clicks;
+  score += FOCUS_WEIGHTS.mouse_movement * metrics.mouseDistance;
+  score += FOCUS_WEIGHTS.replay_count * metrics.replayCount;
+  score += FOCUS_WEIGHTS.skip_count * metrics.skipCount;
+  score += FOCUS_WEIGHTS.playback_speed_deviation * Math.abs(metrics.playbackSpeed - 1.0);
+
+  // Away time penalty (matches backend logic)
+  const windowDuration = metrics.windowDuration || 30;
+  const awayRatio = windowDuration > 0 ? metrics.awayTime / windowDuration : 0;
+  if (awayRatio > 0) {
+    score -= awayRatio * 60;
+  } else if (metrics.awayTime > 5) {
+    score -= Math.min(metrics.awayTime * 1.5, 40);
+  }
+
+  return Math.max(0, Math.min(100, Math.round(score)));
+}
+
 // ---- Status ----
 
 function getSessionStatus() {
@@ -464,6 +499,21 @@ function getSessionStatus() {
     Math.round(realIdleTime - displayPausedTime - displayAwayTime)
   );
 
+  const windowDuration = (now - (session.snapshotWindowStart || session.startTime)) / 1000;
+
+  // Compute real-time local focus score from current window metrics
+  const localScore = computeLocalFocusScore({
+    tabSwitches: session.tabSwitchCount,
+    idleTime: displayIdleTime,
+    awayTime: displayAwayTime,
+    clicks: session.clicks,
+    mouseDistance: Math.round(session.mouseDistance),
+    replayCount: session.replayCount,
+    skipCount: session.skipCount,
+    playbackSpeed: session.playbackSpeed,
+    windowDuration: windowDuration,
+  });
+
   return {
     active: true,
     studentId: session.studentId,
@@ -480,6 +530,7 @@ function getSessionStatus() {
     skipCount: session.skipCount,
     playbackSpeed: session.playbackSpeed,
     snapshotCount: session.snapshots.length,
+    localFocusScore: localScore,
   };
 }
 

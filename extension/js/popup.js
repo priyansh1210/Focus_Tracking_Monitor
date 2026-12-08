@@ -309,24 +309,62 @@ function updateStats() {
     document.getElementById("stat-skips").textContent = response.skipCount;
     document.getElementById("stat-speed").textContent = response.playbackSpeed + "x";
     document.getElementById("snapshot-count").textContent = response.snapshotCount;
-  });
 
-  // Get latest prediction from backend
-  chrome.storage.local.get(["lastPrediction"], (result) => {
-    if (result.lastPrediction) {
-      updateFocusDisplay(result.lastPrediction);
-    }
-  });
+    // Use real-time local focus score, blended with last backend prediction
+    chrome.storage.local.get(["lastPrediction"], (result) => {
+      const localScore = response.localFocusScore;
+      const lastPred = result.lastPrediction;
 
-  // Update learning style badge
-  chrome.storage.local.get(["lastPrediction"], (result) => {
-    const styleEl = document.getElementById("learning-style");
-    if (styleEl && result.lastPrediction?.learning_style &&
-        result.lastPrediction.learning_style !== "unknown") {
-      styleEl.textContent = result.lastPrediction.learning_style;
-      styleEl.style.display = "inline-block";
-    }
+      if (lastPred) {
+        // Blend: 60% real-time local score + 40% last backend prediction
+        const blendedScore = Math.round(localScore * 0.6 + lastPred.focus_score * 0.4);
+        const state = deriveState(blendedScore);
+        updateFocusDisplay({
+          focus_score: blendedScore,
+          state: state,
+          message: getStateMessage(state, blendedScore),
+        });
+
+        // Update learning style badge
+        const styleEl = document.getElementById("learning-style");
+        if (styleEl && lastPred.learning_style &&
+            lastPred.learning_style !== "unknown") {
+          styleEl.textContent = lastPred.learning_style;
+          styleEl.style.display = "inline-block";
+        }
+      } else {
+        // No backend prediction yet — use local score only
+        const state = deriveState(localScore);
+        updateFocusDisplay({
+          focus_score: localScore,
+          state: state,
+          message: getStateMessage(state, localScore),
+        });
+      }
+    });
   });
+}
+
+function deriveState(score) {
+  if (score >= 70) return "focused";
+  if (score >= 50) return "distracted";
+  if (score >= 30) return "confused";
+  return "bored";
+}
+
+function getStateMessage(state, score) {
+  switch (state) {
+    case "focused":
+      return "Great job! You're in the zone. Keep it up!";
+    case "distracted":
+      return "You seem a bit distracted. Try to refocus!";
+    case "confused":
+      return "Feeling stuck? Try rewatching or taking notes.";
+    case "bored":
+      return "Take a short break and come back refreshed!";
+    default:
+      return "";
+  }
 }
 
 function updateFocusDisplay(prediction) {
